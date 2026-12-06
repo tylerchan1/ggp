@@ -59,7 +59,7 @@ function portrait(key) {
   const image = element('img', undefined, 'role-portrait');
   image.alt = roles[key].ministry + ' 장관 수뭉이';
   image.addEventListener('error', () => image.remove(), { once: true });
-  image.src = './assets/roles/' + key + '.webp';
+  image.src = './assets/roles/' + key + '.png';
   return image;
 }
 

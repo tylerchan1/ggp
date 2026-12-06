@@ -65,17 +65,16 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     }
     async function participant(team, name, options) {
       const page = await newPage(options);
-      await page.route('**/assets/roles/*.webp', route => route.fulfill({
-        contentType: 'image/png',
-        body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh5QAAAAASUVORK5CYII=', 'base64'),
-      }));
       await page.goto(url);
       assert.match(await page.getByLabel('수업 참여 코드').inputValue(), /^[A-F0-9]{10}$/);
       await join(page, team, name);
       return page;
     }
     const a = await participant('1', '구름', { viewport: { width: 320, height: 760 }, isMobile: true, hasTouch: true });
-    assert.equal(await a.locator('.role-card img').count(), 3);
+    const portraits = a.locator('.role-card img');
+    assert.equal(await portraits.count(), 3);
+    await a.waitForFunction(() => [...document.querySelectorAll('.role-card img')]
+      .filter(image => image.complete && image.naturalWidth > 0).length === 3);
     assert.equal(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const b = await participant('1', '별');
     const c = await participant('1', '나무');
@@ -92,6 +91,7 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
       assert.equal(await page.locator('[data-token]').count(), 0);
       const ministry = await page.locator('.briefing-hero h3').textContent();
       await page.getByAltText(ministry + ' 수뭉이').waitFor();
+      await page.waitForFunction(() => document.querySelector('.briefing img')?.naturalWidth > 0);
       await page.getByRole('button', { name: '다음으로' }).click();
       await page.getByRole('heading', { name: '기술 토큰 선택' }).waitFor();
       return ministry;
