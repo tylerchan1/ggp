@@ -34,12 +34,6 @@ const issue = message => new Error(message);
 export const hasExtraSeat = team => team === '5' || team === '6';
 const ministries = Object.keys(roles);
 
-function randomRole(options) {
-  const bytes = new Uint32Array(1);
-  const limit = Math.floor(2 ** 32 / options.length) * options.length;
-  do crypto.getRandomValues(bytes); while (bytes[0] >= limit);
-  return options[bytes[0] % options.length];
-}
 export const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
 export const logout = () => signOut(auth);
 export const isTeacher = async uid => (await getDocFromServer(doc(db, 'teachers', uid))).exists();
@@ -68,45 +62,40 @@ export function observeSlots(code, team, handler, error) {
   return onSnapshot(slots(code, team), { includeMetadataChanges: true }, handler, error);
 }
 
-export async function drawRole(code, uid) {
+export async function chooseRole(code, uid, role) {
   const ref = studentRef(code, uid);
-  for (let attempt = 0; attempt < ministries.length + 1; attempt++) {
-    let chosenSeat;
-    try {
-      return await runTransaction(db, async transaction => {
-        chosenSeat = undefined;
-        const current = await transaction.get(ref);
-        if (!current.exists()) throw issue('참여 정보가 초기화되었습니다. 다시 입장해 주세요.');
-        const student = current.data();
-        if (student.role) return { role: student.role };
-        const available = [];
-        for (const role of ministries) {
-          const position = slotRef(code, student.team, role);
-          if (!(await transaction.get(position)).exists()) available.push({ role, position });
-        }
-        if (available.length) {
-          const { role, position } = randomRole(available);
-          chosenSeat = position;
-          transaction.update(ref, { role });
-          transaction.set(position, { uid });
-          return { role };
-        }
-        if (!hasExtraSeat(student.team)) throw issue('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.');
-        const extra = slotRef(code, student.team, 'extra');
-        if ((await transaction.get(extra)).exists()) throw issue('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.');
-        const role = randomRole(ministries);
-        chosenSeat = extra;
-        transaction.update(ref, { role, extraSeat: true });
-        transaction.set(extra, { uid });
-        return { role, extraSeat: true };
-      });
-    } catch (error) {
-      // The rules can reject an occupied seat before Firestore reports a transaction conflict.
-      if (error.code !== 'permission-denied' || !chosenSeat ||
-          !(await getDocFromServer(chosenSeat)).exists()) throw error;
-    }
+  const unavailable = '이미 선택된 역할입니다. 선택 가능한 역할을 골라 주세요.';
+  let chosenSeat;
+  try {
+    return await runTransaction(db, async transaction => {
+      chosenSeat = undefined;
+      const current = await transaction.get(ref);
+      if (!current.exists()) throw issue('참여 정보가 초기화되었습니다. 다시 입장해 주세요.');
+      const student = current.data();
+      if (student.role) return { role: student.role };
+      const position = slotRef(code, student.team, role);
+      if (!(await transaction.get(position)).exists()) {
+        chosenSeat = position;
+        transaction.update(ref, { role });
+        transaction.set(position, { uid });
+        return { role };
+      }
+      if (!hasExtraSeat(student.team)) throw issue(unavailable);
+      for (const other of ministries.filter(key => key !== role)) {
+        if (!(await transaction.get(slotRef(code, student.team, other))).exists()) throw issue(unavailable);
+      }
+      const extra = slotRef(code, student.team, 'extra');
+      if ((await transaction.get(extra)).exists()) throw issue(unavailable);
+      chosenSeat = extra;
+      transaction.update(ref, { role, extraSeat: true });
+      transaction.set(extra, { uid });
+      return { role, extraSeat: true };
+    });
+  } catch (error) {
+    if (error.code === 'permission-denied' && chosenSeat &&
+        (await getDocFromServer(chosenSeat)).exists()) throw issue(unavailable);
+    throw error;
   }
-  throw issue('팀의 역할 배정이 바뀌었습니다. 다시 뽑아 주세요.');
 }
 
 export async function confirmTokens(code, uid, role, tokens) {

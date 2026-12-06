@@ -23,6 +23,7 @@ let stopStudent;
 let stopSlots;
 let watchedTeam;
 let renderedStage;
+let briefingConfirmed = false;
 
 function savedParticipation() {
   try {
@@ -49,25 +50,64 @@ function clearParticipation() {
   identity = student = undefined;
   memberOnline = slotsOnline = false;
   selected.clear();
+  briefingConfirmed = false;
   occupied.clear();
   saveParticipation(null);
+}
+
+function portrait(key) {
+  const image = element('img', undefined, 'role-portrait');
+  image.alt = roles[key].ministry + ' 장관 수뭉이';
+  image.addEventListener('error', () => image.remove(), { once: true });
+  image.src = './assets/roles/' + key + '.webp';
+  return image;
 }
 
 function roleCards() {
   const grid = element('div', undefined, 'cards role-grid');
   for (const [key, role] of Object.entries(roles)) {
     const card = element('article', undefined, 'role-card ' + key);
-    const image = element('img');
-    image.src = './assets/roles/' + key + '.webp';
-    image.alt = role.ministry + ' 장관 수뭉이';
-    image.addEventListener('error', () => image.remove(), { once: true });
-    const tasks = element('ul');
-    tasks.append(...role.tasks.map(task => element('li', task)));
-    card.append(image, element('h3', role.ministry + ' 장관'),
-      element('p', role.value, 'role-value'), element('p', role.description), tasks);
+    const status = element('p', '', 'role-status');
+    const select = button(role.ministry + ' 장관 선택', () => perform(async () => {
+      if (!memberOnline || !slotsOnline) return;
+      const active = identity;
+      const result = await service.chooseRole(active.code, active.uid, key);
+      if (identity === active && student) student = { ...student, ...result };
+    }));
+    select.dataset.role = key;
+    card.append(portrait(key), element('h3', role.ministry + ' 장관'),
+      element('p', role.value, 'role-value'), status, select);
     grid.append(card);
   }
   return grid;
+}
+
+function briefing(key) {
+  const role = roles[key];
+  const hero = element('div', undefined, 'briefing-hero');
+  const heading = element('div', undefined, 'stack');
+  heading.append(element('h2', '임무 브리핑'), element('h3', role.ministry + ' 장관'),
+    element('p', role.value, 'role-value'));
+  hero.append(portrait(key), heading);
+
+  const scenario = element('section', undefined, 'panel stack');
+  scenario.append(element('h3', '공통 문제 상황'),
+    element('p', document.querySelector('#class-scenario').textContent),
+    element('h3', '공통 최종 임무'),
+    element('p', document.querySelector('#class-mission').textContent));
+
+  const missions = element('section', undefined, 'panel stack individual-missions');
+  const tasks = element('ul');
+  tasks.append(...role.tasks.map(task => element('li', task)));
+  missions.append(element('h3', '개별 임무'), tasks);
+  const proceed = button('임무 확인 및 기술 선택', () => {
+    briefingConfirmed = true;
+    render();
+  }, 'briefing-proceed');
+
+  const content = element('div', undefined, 'briefing stack ' + key);
+  content.append(hero, scenario, missions, proceed);
+  activity.append(content);
 }
 
 function tokenPicker(role) {
@@ -104,7 +144,12 @@ function tokenPicker(role) {
 }
 
 function render() {
-  const stage = !student ? 0 : !student.role ? 1 : student.tokens.length ? 3 : 2;
+  let stage = 0;
+  if (student) {
+    if (!student.role) stage = 1;
+    else if (student.tokens.length) stage = 4;
+    else stage = briefingConfirmed ? 3 : 2;
+  }
   const changed = stage !== renderedStage;
   if (changed) {
     renderedStage = stage;
@@ -120,23 +165,14 @@ function render() {
       const role = roles[student.role];
       activity.append(element('p', student.team + '팀 · ' + student.name + (role ? ' · ' + role.ministry + ' 장관' : '')));
       if (stage === 1) {
-        const draw = button('역할 뽑기', () => perform(async () => {
-          if (!memberOnline || !slotsOnline) return;
-          const active = identity;
-          const result = await service.drawRole(active.code, active.uid);
-          if (identity === active && student) student = { ...student, ...result };
-        }));
-        draw.id = 'draw-role';
         const capacity = element('p');
-        capacity.id = 'draw-capacity';
+        capacity.id = 'role-capacity';
         capacity.setAttribute('aria-live', 'polite');
-        const controls = element('div', undefined, 'bar');
-        controls.append(capacity, draw);
-        activity.append(element('h2', '역할 추첨'),
-          element('p', '버튼을 눌러 팀의 장관 역할을 뽑으세요.'), controls, roleCards());
+        activity.append(element('h2', '역할 선택'), capacity, roleCards());
       }
-      if (stage === 2) tokenPicker(student.role);
-      if (stage === 3) {
+      if (stage === 2) briefing(student.role);
+      if (stage === 3) tokenPicker(student.role);
+      if (stage === 4) {
         const grid = element('div', undefined, 'cards result-grid');
         grid.append(...student.tokens.map(id => tokenCard(role.tokens[id], student.role)));
         const guidance = element('div', undefined, 'panel stack');
@@ -166,14 +202,23 @@ function updateControls() {
     card.setAttribute('aria-pressed', String(picked));
     card.disabled = busy || (!picked && selected.size === 2);
   }
-  const draw = document.querySelector('#draw-role');
-  if (draw) {
-    const limit = service.hasExtraSeat(student.team) ? 4 : 3;
-    const remaining = limit - occupied.size;
-    draw.disabled = busy || !memberOnline || !slotsOnline || remaining <= 0;
-    document.querySelector('#draw-capacity').textContent = !slotsOnline ? '팀의 남은 자리를 확인하는 중입니다.'
+  const capacity = document.querySelector('#role-capacity');
+  if (capacity) {
+    const extraTeam = service.hasExtraSeat(student.team);
+    const extraAvailable = extraTeam && !occupied.has('extra')
+      && Object.keys(roles).every(key => occupied.has(key));
+    const remaining = (extraTeam ? 4 : 3) - occupied.size;
+    capacity.textContent = !slotsOnline ? '팀의 남은 자리를 확인하는 중입니다.'
       : remaining > 0 ? '남은 자리 ' + remaining + '개'
         : '팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.';
+    for (const select of activity.querySelectorAll('[data-role]')) {
+      const taken = occupied.has(select.dataset.role);
+      const card = select.closest('.role-card');
+      select.disabled = busy || !memberOnline || !slotsOnline || (taken && !extraAvailable);
+      card.dataset.occupied = String(slotsOnline && taken && !extraAvailable);
+      card.querySelector('.role-status').textContent = !slotsOnline ? '확인 중'
+        : !taken ? '선택 가능' : extraAvailable ? '추가 자리 선택 가능' : '선택 완료';
+    }
   }
 }
 

@@ -19,7 +19,7 @@ a { color: inherit; }
 .masthead .bar { min-height: 4.25rem; padding-block: .6rem; }
 .brand { text-decoration: none; font-weight: 750; }
 main { padding-block: 1.4rem 3rem; }
-.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin-bottom: 1.4rem; }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; margin-bottom: 1.4rem; }
 .steps li { border-bottom: 3px solid var(--border); color: var(--muted); text-align: center; padding: .55rem .1rem; font-size: clamp(.74rem, 2.5vw, .95rem); }
 .steps [aria-current] { border-color: var(--navy); color: var(--navy); font-weight: 800; }
 .entry-grid, .cards, .share { display: grid; gap: 1rem; }
@@ -43,7 +43,6 @@ button:disabled { cursor: not-allowed; opacity: .64; }
 .science { --accent: #653486; --tint: #f6effa; }
 .environment { --accent: #216343; --tint: #edf7f0; }
 .role-card { border-top: 4px solid var(--accent); display: flex; flex-direction: column; gap: .75rem; }
-.role-card img { width: min(100%, 11rem); height: 8rem; object-fit: contain; align-self: center; }
 .role-card ul { margin: 0; padding-left: 1.25rem; }
 .role-card h3, .token h3, .role-value { color: var(--accent); }
 .role-value { font-weight: 700; }
@@ -66,4 +65,40 @@ button.token[aria-pressed="true"], .result { background: var(--tint); border-col
 }
 @media (min-width: 55rem) {
   .role-grid, .team-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+.role-card .role-portrait, .briefing .role-portrait {
+  display: block;
+  width: min(100%, 17rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: .55rem;
+}
+.role-card .role-portrait { align-self: center; }
+.role-card button { margin-top: auto; background: var(--accent); }
+.role-card[data-occupied="true"] { background: #edf0f4; }
+.role-card[data-occupied="true"] button { color: #344052; background: #d9e0ea; opacity: 1; }
+.role-status { align-self: start; padding: .2rem .65rem; border-radius: .35rem; background: var(--tint); color: var(--accent); font-weight: 700; }
+.role-card[data-occupied="true"] .role-status { color: #344052; background: #dfe5ee; }
+.briefing { width: min(100%, 49rem); }
+.briefing-hero {
+  display: grid;
+  gap: 1rem;
+  align-items: center;
+  justify-items: start;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  background: var(--tint);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--accent);
+  border-radius: .85rem;
+}
+.briefing-hero .role-portrait { width: min(100%, 11rem); }
+.briefing h3 { color: var(--accent); }
+.individual-missions { border-left: 4px solid var(--accent); }
+.individual-missions ul { margin: 0; padding-inline-start: 1.35rem; display: grid; gap: .65rem; font-weight: 650; }
+.briefing-proceed { background: var(--accent); }
+@media (min-width: 40rem) {
+  .briefing-hero { grid-template-columns: auto 1fr; }
+  .briefing-proceed { justify-self: start; }
 }
