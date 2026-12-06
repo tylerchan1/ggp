@@ -68,15 +68,9 @@ function roleCards() {
   for (const [key, role] of Object.entries(roles)) {
     const card = element('article', undefined, 'role-card ' + key);
     const status = element('p', '', 'role-status');
-    const select = button(role.ministry + ' 장관 선택', () => perform(async () => {
-      if (!memberOnline || !slotsOnline) return;
-      const active = identity;
-      const result = await service.chooseRole(active.code, active.uid, key);
-      if (identity === active && student) student = { ...student, ...result };
-    }));
-    select.dataset.role = key;
+    card.dataset.role = key;
     card.append(portrait(key), element('h3', role.ministry + ' 장관'),
-      element('p', role.value, 'role-value'), status, select);
+      element('p', role.value, 'role-value'), status);
     grid.append(card);
   }
   return grid;
@@ -100,7 +94,7 @@ function briefing(key) {
   const tasks = element('ul');
   tasks.append(...role.tasks.map(task => element('li', task)));
   missions.append(element('h3', '개별 임무'), tasks);
-  const proceed = button('임무 확인 및 기술 선택', () => {
+  const proceed = button('다음으로', () => {
     briefingConfirmed = true;
     render();
   }, 'briefing-proceed');
@@ -168,7 +162,16 @@ function render() {
         const capacity = element('p');
         capacity.id = 'role-capacity';
         capacity.setAttribute('aria-live', 'polite');
-        activity.append(element('h2', '역할 선택'), capacity, roleCards());
+        const draw = button('역할 뽑기', () => perform(async () => {
+          if (!memberOnline || !slotsOnline) return;
+          const active = identity;
+          const result = await service.drawRole(active.code, active.uid);
+          if (identity === active && student) student = { ...student, ...result };
+        }));
+        draw.id = 'draw-role';
+        const controls = element('div', undefined, 'bar');
+        controls.append(capacity, draw);
+        activity.append(element('h2', '역할 추첨'), controls, roleCards());
       }
       if (stage === 2) briefing(student.role);
       if (stage === 3) tokenPicker(student.role);
@@ -211,13 +214,12 @@ function updateControls() {
     capacity.textContent = !slotsOnline ? '팀의 남은 자리를 확인하는 중입니다.'
       : remaining > 0 ? '남은 자리 ' + remaining + '개'
         : '팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.';
-    for (const select of activity.querySelectorAll('[data-role]')) {
-      const taken = occupied.has(select.dataset.role);
-      const card = select.closest('.role-card');
-      select.disabled = busy || !memberOnline || !slotsOnline || (taken && !extraAvailable);
+    document.querySelector('#draw-role').disabled = busy || !memberOnline || !slotsOnline || remaining <= 0;
+    for (const card of activity.querySelectorAll('.role-card')) {
+      const taken = occupied.has(card.dataset.role);
       card.dataset.occupied = String(slotsOnline && taken && !extraAvailable);
       card.querySelector('.role-status').textContent = !slotsOnline ? '확인 중'
-        : !taken ? '선택 가능' : extraAvailable ? '추가 자리 선택 가능' : '선택 완료';
+        : !taken ? '추첨 가능' : extraAvailable ? '추가 추첨 가능' : '배정 완료';
     }
   }
 }

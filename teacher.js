@@ -46,7 +46,7 @@ async function perform(action) {
 
 function studentRow(student, role) {
   const row = element('article', undefined, 'panel stack ' + role);
-  const label = role ? roles[role].ministry : '역할 선택 대기';
+  const label = role ? roles[role].ministry : '역할 추첨 대기';
   row.append(element('h3', label, 'role-value'));
   if (!student) {
     row.append(element('p', '미선택'));
