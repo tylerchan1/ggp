@@ -4,6 +4,9 @@ import { button, element, notice, tokenCard } from './ui.js';
 const form = document.querySelector('#join');
 const joinButton = form.querySelector('button');
 const activity = document.querySelector('#activity');
+const scenarioToggle = document.querySelector('#scenario-toggle');
+const scenario = document.querySelector('#class-scenario').textContent;
+scenarioToggle.querySelector('p').textContent = scenario;
 const entry = document.querySelector('#entry');
 const switchButton = document.querySelector('#switch-student');
 const storageKey = 'policy2030.participation';
@@ -86,7 +89,7 @@ function briefing(key) {
 
   const scenario = element('section', undefined, 'panel stack');
   scenario.append(element('h3', '공통 문제 상황'),
-    element('p', document.querySelector('#class-scenario').textContent),
+    element('p', scenario),
     element('h3', '공통 최종 임무'),
     element('p', document.querySelector('#class-mission').textContent));
 
@@ -153,6 +156,8 @@ function render() {
     });
     entry.hidden = stage !== 0;
     activity.hidden = stage === 0;
+    scenarioToggle.hidden = stage === 0;
+    if (!stage) scenarioToggle.open = false;
     activity.className = 'stack';
     activity.replaceChildren();
     if (student) {

@@ -76,6 +76,12 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     await a.waitForFunction(() => [...document.querySelectorAll('.role-card img')]
       .filter(image => image.complete && image.naturalWidth > 0).length === 3);
     assert.equal(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const scenario = a.locator('#scenario-toggle p');
+    const scenarioButton = a.getByText('문제 상황 보기', { exact: true });
+    assert.equal(await scenario.isVisible(), false);
+    await scenarioButton.click();
+    assert.match(await scenario.innerText(), /기후위기로 폭염이 지속/);
+    assert.equal(await scenario.isVisible(), true);
     const b = await participant('1', '별');
     const c = await participant('1', '나무');
     const overflow = await participant('1', '대기');
@@ -113,6 +119,9 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     }
     const winner = a;
     const winnerName = '구름';
+    assert.equal(await scenario.isVisible(), true);
+    await scenarioButton.click();
+    assert.equal(await scenario.isVisible(), false);
 
     assert.equal(await winner.locator('[data-token]').count(), 5);
     assert.equal(await winner.locator('#confirm').isDisabled(), true);
@@ -125,6 +134,8 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     await winner.locator('#confirm').click();
     await winner.getByRole('heading', { name: '최종 기술 확인' }).waitFor();
     assert.equal(await winner.locator('article.result').count(), 2);
+    await scenarioButton.click();
+    assert.equal(await scenario.isVisible(), true);
     const selectedName = await winner.locator('article.result h3').first().textContent();
     await teacher.getByText(selectedName, { exact: true }).waitFor();
     await winner.reload();
