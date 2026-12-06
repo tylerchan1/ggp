@@ -17,7 +17,7 @@
   </div></header>
   <main class="container">
     <nav aria-label="진행 단계"><ol class="steps">
-      <li aria-current="step">입장</li><li>역할 선택</li><li>기술 토큰 선택</li><li>최종 확인</li>
+      <li aria-current="step">입장</li><li>역할 추첨</li><li>기술 토큰 선택</li><li>최종 확인</li>
     </ol></nav>
     <p id="notice" class="notice" role="status" hidden></p>
     <button id="retry" type="button" class="secondary" hidden>연결 다시 시도</button>
@@ -31,7 +31,15 @@
       </div>
       <form id="join" class="panel stack">
         <h2>수업 입장</h2>
-        <label>팀 번호<input name="team" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,8}" maxlength="9" required placeholder="예: 1"></label>
+        <label>팀 번호<select name="team" required>
+          <option value="">팀을 선택하세요</option>
+          <option value="1">1팀</option>
+          <option value="2">2팀</option>
+          <option value="3">3팀</option>
+          <option value="4">4팀</option>
+          <option value="5">5팀</option>
+          <option value="6">6팀</option>
+        </select></label>
         <label>이름 또는 별칭<input name="studentName" maxlength="40" required autocomplete="nickname"></label>
         <label>수업 참여 코드<input name="code" maxlength="10" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button type="submit" disabled>입장하기</button>

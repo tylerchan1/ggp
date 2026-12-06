@@ -46,7 +46,7 @@ async function perform(action) {
 
 function studentRow(student, role) {
   const row = element('article', undefined, 'panel stack ' + role);
-  const label = role ? roles[role].ministry : '역할 선택 대기';
+  const label = role ? roles[role].ministry : '역할 추첨 대기';
   row.append(element('h3', label, 'role-value'));
   if (!student) {
     row.append(element('p', '미선택'));
@@ -80,7 +80,12 @@ function renderRoster(snapshot) {
   for (const [team, students] of [...byTeam].sort(([a], [b]) => Number(a) - Number(b))) {
     const group = element('section', undefined, 'panel stack');
     const grid = element('div', undefined, 'team-grid');
-    grid.append(...Object.keys(roles).map(role => studentRow(students.find(student => student.role === role), role)));
+    for (const role of Object.keys(roles)) {
+      const assigned = students.filter(student => student.role === role);
+      const ministry = element('div', undefined, 'stack');
+      ministry.append(...(assigned.length ? assigned : [null]).map(student => studentRow(student, role)));
+      grid.append(ministry);
+    }
     grid.append(...students.filter(student => !student.role).map(student => studentRow(student, null)));
     group.append(element('h3', team + '팀'), grid);
     groups.push(group);

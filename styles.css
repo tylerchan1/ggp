@@ -45,8 +45,6 @@ button:disabled { cursor: not-allowed; opacity: .64; }
 .role-card { border-top: 4px solid var(--accent); display: flex; flex-direction: column; gap: .75rem; }
 .role-card img { width: min(100%, 11rem); height: 8rem; object-fit: contain; align-self: center; }
 .role-card ul { margin: 0; padding-left: 1.25rem; }
-.role-card button { margin-top: auto; background: var(--accent); }
-.role-card[data-occupied="true"] { background: #e9edf3; }
 .role-card h3, .token h3, .role-value { color: var(--accent); }
 .role-value { font-weight: 700; }
 .token { color: inherit; background: white; text-align: left; display: grid; gap: .45rem; align-content: start; }

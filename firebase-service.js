@@ -6,6 +6,7 @@ import {
   getFirestore, connectFirestoreEmulator, collection, doc, getDocFromServer, onSnapshot,
   query, where, runTransaction, serverTimestamp,
 } from './assets/vendor/firebase-firestore.js';
+import { roles } from './tokens.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const local = ['localhost', '127.0.0.1'].includes(location.hostname)
@@ -30,7 +31,15 @@ const slots = (code, team) => collection(sessionRef(code), 'teams', team, 'roles
 const slotRef = (code, team, role) => doc(slots(code, team), role);
 const issue = message => new Error(message);
 
-export const occupiedMessage = '같은 팀의 다른 학생이 이미 선택한 역할입니다. 다른 역할을 선택해 주세요.';
+export const hasExtraSeat = team => team === '5' || team === '6';
+const ministries = Object.keys(roles);
+
+function randomRole(options) {
+  const bytes = new Uint32Array(1);
+  const limit = Math.floor(2 ** 32 / options.length) * options.length;
+  do crypto.getRandomValues(bytes); while (bytes[0] >= limit);
+  return options[bytes[0] % options.length];
+}
 export const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
 export const logout = () => signOut(auth);
 export const isTeacher = async uid => (await getDocFromServer(doc(db, 'teachers', uid))).exists();
@@ -59,22 +68,45 @@ export function observeSlots(code, team, handler, error) {
   return onSnapshot(slots(code, team), { includeMetadataChanges: true }, handler, error);
 }
 
-export async function claimRole(code, uid, role) {
+export async function drawRole(code, uid) {
   const ref = studentRef(code, uid);
-  return runTransaction(db, async transaction => {
-    const current = await transaction.get(ref);
-    if (!current.exists()) throw issue('참여 정보가 초기화되었습니다. 다시 입장해 주세요.');
-    const student = current.data();
-    if (student.role) {
-      if (student.role === role) return { role };
-      throw issue('이미 확정한 역할이 있습니다. 변경이 필요하면 교사에게 요청하세요.');
+  for (let attempt = 0; attempt < ministries.length + 1; attempt++) {
+    let chosenSeat;
+    try {
+      return await runTransaction(db, async transaction => {
+        chosenSeat = undefined;
+        const current = await transaction.get(ref);
+        if (!current.exists()) throw issue('참여 정보가 초기화되었습니다. 다시 입장해 주세요.');
+        const student = current.data();
+        if (student.role) return { role: student.role };
+        const available = [];
+        for (const role of ministries) {
+          const position = slotRef(code, student.team, role);
+          if (!(await transaction.get(position)).exists()) available.push({ role, position });
+        }
+        if (available.length) {
+          const { role, position } = randomRole(available);
+          chosenSeat = position;
+          transaction.update(ref, { role });
+          transaction.set(position, { uid });
+          return { role };
+        }
+        if (!hasExtraSeat(student.team)) throw issue('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.');
+        const extra = slotRef(code, student.team, 'extra');
+        if ((await transaction.get(extra)).exists()) throw issue('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.');
+        const role = randomRole(ministries);
+        chosenSeat = extra;
+        transaction.update(ref, { role, extraSeat: true });
+        transaction.set(extra, { uid });
+        return { role, extraSeat: true };
+      });
+    } catch (error) {
+      // The rules can reject an occupied seat before Firestore reports a transaction conflict.
+      if (error.code !== 'permission-denied' || !chosenSeat ||
+          !(await getDocFromServer(chosenSeat)).exists()) throw error;
     }
-    const slot = slotRef(code, student.team, role);
-    if ((await transaction.get(slot)).exists()) throw issue(occupiedMessage);
-    transaction.update(ref, { role });
-    transaction.set(slot, { uid });
-    return { role };
-  });
+  }
+  throw issue('팀의 역할 배정이 바뀌었습니다. 다시 뽑아 주세요.');
 }
 
 export async function confirmTokens(code, uid, role, tokens) {
@@ -124,7 +156,7 @@ export function resetStudent(code, uid, joinedAt) {
       throw issue('학생이 이미 다시 입장했습니다. 최신 참여 현황을 확인해 주세요.');
     }
     if (student.role) {
-      const slot = slotRef(code, student.team, student.role);
+      const slot = slotRef(code, student.team, student.extraSeat ? 'extra' : student.role);
       const occupied = await transaction.get(slot);
       if (occupied.exists()) {
         if (occupied.data().uid !== uid) throw issue('역할 정보가 일치하지 않습니다.');

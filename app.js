@@ -63,16 +63,8 @@ function roleCards() {
     image.addEventListener('error', () => image.remove(), { once: true });
     const tasks = element('ul');
     tasks.append(...role.tasks.map(task => element('li', task)));
-    const choose = button('이 역할 선택', () => perform(async () => {
-      if (occupied.has(key)) throw new Error(service.occupiedMessage);
-      if (!memberOnline || !slotsOnline) throw new Error('서버 연결을 확인한 뒤 다시 시도해 주세요.');
-      const active = identity;
-      const result = await service.claimRole(active.code, active.uid, key);
-      if (identity === active && student) student = { ...student, ...result };
-    }));
-    choose.dataset.role = key;
     card.append(image, element('h3', role.ministry + ' 장관'),
-      element('p', role.value, 'role-value'), element('p', role.description), tasks, choose);
+      element('p', role.value, 'role-value'), element('p', role.description), tasks);
     grid.append(card);
   }
   return grid;
@@ -107,7 +99,7 @@ function tokenPicker(role) {
   controls.append(count, confirm);
   activity.append(element('h2', '기술 토큰 선택'),
     element('p', '자신의 부처가 보유할 기술 2개를 선택하세요.'),
-    element('p', '한정된 예산으로 인해 모둠의 6개 기술 중 단 2개만 도입할 수 있습니다. 자신의 기술이 채택될 수 있도록 도입 근거와 기대효과를 준비하세요.'),
+    element('p', '한정된 예산으로 인해 모둠의 기술 중 단 2개만 도입할 수 있습니다. 자신의 기술이 채택될 수 있도록 도입 근거와 기대효과를 준비하세요.'),
     grid, controls);
 }
 
@@ -127,7 +119,22 @@ function render() {
     if (student) {
       const role = roles[student.role];
       activity.append(element('p', student.team + '팀 · ' + student.name + (role ? ' · ' + role.ministry + ' 장관' : '')));
-      if (stage === 1) activity.append(element('h2', '역할 선택'), roleCards());
+      if (stage === 1) {
+        const draw = button('역할 뽑기', () => perform(async () => {
+          if (!memberOnline || !slotsOnline) return;
+          const active = identity;
+          const result = await service.drawRole(active.code, active.uid);
+          if (identity === active && student) student = { ...student, ...result };
+        }));
+        draw.id = 'draw-role';
+        const capacity = element('p');
+        capacity.id = 'draw-capacity';
+        capacity.setAttribute('aria-live', 'polite');
+        const controls = element('div', undefined, 'bar');
+        controls.append(capacity, draw);
+        activity.append(element('h2', '역할 추첨'),
+          element('p', '버튼을 눌러 팀의 장관 역할을 뽑으세요.'), controls, roleCards());
+      }
       if (stage === 2) tokenPicker(student.role);
       if (stage === 3) {
         const grid = element('div', undefined, 'cards result-grid');
@@ -159,12 +166,14 @@ function updateControls() {
     card.setAttribute('aria-pressed', String(picked));
     card.disabled = busy || (!picked && selected.size === 2);
   }
-  for (const choose of activity.querySelectorAll('[data-role]')) {
-    const taken = occupied.has(choose.dataset.role);
-    choose.disabled = taken || busy || !memberOnline || !slotsOnline;
-    choose.textContent = taken ? '다른 학생이 선택함' : '이 역할 선택';
-    choose.title = taken ? service.occupiedMessage : '';
-    choose.closest('article').dataset.occupied = String(taken);
+  const draw = document.querySelector('#draw-role');
+  if (draw) {
+    const limit = service.hasExtraSeat(student.team) ? 4 : 3;
+    const remaining = limit - occupied.size;
+    draw.disabled = busy || !memberOnline || !slotsOnline || remaining <= 0;
+    document.querySelector('#draw-capacity').textContent = !slotsOnline ? '팀의 남은 자리를 확인하는 중입니다.'
+      : remaining > 0 ? '남은 자리 ' + remaining + '개'
+        : '팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.';
   }
 }
 
@@ -254,7 +263,7 @@ form.addEventListener('submit', event => {
     const team = form.elements.team.value.trim();
     const name = form.elements.studentName.value.trim();
     if (!codePattern.test(code)) throw new Error('수업 참여 코드 10자리를 확인해 주세요.');
-    if (!name || !/^[1-9][0-9]{0,8}$/.test(team)) throw new Error('팀 번호와 이름을 확인해 주세요.');
+    if (!name || !/^[1-6]$/.test(team)) throw new Error('팀 번호와 이름을 확인해 주세요.');
     const { uid, record } = await service.joinClass(code, team, name);
     identity = { code, uid };
     student = record;

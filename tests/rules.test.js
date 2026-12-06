@@ -99,6 +99,44 @@ test('Firestore enforces exclusive claims, session isolation, token validity and
     assert.equal((await getDoc(student(teacher, winner))).exists(), false);
     await assertSucceeds(setDoc(student(winnerDb, winner), member(winner, '1')));
     await assertSucceeds(claim(winnerDb, winner, '1', 'education'));
+    async function joinTeam(team, count) {
+      const participants = Array.from({ length: count }, (_, index) => {
+        const uid = team + '-student-' + index;
+        return { uid, db: user(uid) };
+      });
+      for (const { db, uid } of participants) {
+        await assertSucceeds(setDoc(student(db, uid), member(uid, team)));
+      }
+      return participants;
+    }
+
+    function extraClaim(db, uid, team) {
+      const batch = writeBatch(db);
+      batch.update(student(db, uid), { role: 'science', extraSeat: true });
+      batch.set(slot(db, team, 'extra'), { uid });
+      return batch.commit();
+    }
+
+    await assertFails(setDoc(student(user('bad-team'), 'bad-team'), member('invalid', '7')));
+    const [regularOverflow] = await joinTeam('1', 1);
+    await assertFails(extraClaim(regularOverflow.db, regularOverflow.uid, '1'));
+    for (const team of ['5', '6']) {
+      const [one, two, three, fourth, fifth] = await joinTeam(team, 5);
+      await assertFails(extraClaim(fourth.db, fourth.uid, team));
+      for (const [person, role] of [[one, 'education'], [two, 'science'], [three, 'environment']]) {
+        await assertSucceeds(claim(person.db, person.uid, team, role));
+      }
+      await assertSucceeds(extraClaim(fourth.db, fourth.uid, team));
+      await assertFails(extraClaim(fifth.db, fifth.uid, team));
+      await assertFails(deleteDoc(student(teacher, fourth.uid)));
+      await assertFails(deleteDoc(slot(teacher, team, 'extra')));
+      const resetExtra = writeBatch(teacher);
+      resetExtra.delete(slot(teacher, team, 'extra'));
+      resetExtra.delete(student(teacher, fourth.uid));
+      await assertSucceeds(resetExtra.commit());
+      assert.equal((await getDoc(slot(teacher, team, 'science'))).data().uid, two.uid);
+      await assertSucceeds(extraClaim(fifth.db, fifth.uid, team));
+    }
   } finally {
     await environment.cleanup();
   }

@@ -32,6 +32,13 @@ service cloud.firestore {
       function validRole(role) {
         return role in ['education', 'science', 'environment'];
       }
+      function extraTeam(team) {
+        return team in ['5', '6'];
+      }
+      function regularSeatsFilled(team) {
+        return existsAfter(slotPath(team, 'education')) && existsAfter(slotPath(team, 'science'))
+          && existsAfter(slotPath(team, 'environment'));
+      }
       function validTokens(tokens) {
         return tokens is list && tokens.size() == 2
           && tokens[0] is int && tokens[0] >= 0 && tokens[0] < 5
@@ -49,8 +56,8 @@ service cloud.firestore {
         function self() {
           return isAnonymous() && request.auth.uid == uid;
         }
-        function claimsRole(role) {
-          let slot = slotPath(resource.data.team, role);
+        function claimsSeat(seat) {
+          let slot = slotPath(resource.data.team, seat);
           return !exists(slot) && getAfter(slot).data.uid == uid;
         }
         allow get: if self() || ownsSession();
@@ -60,19 +67,24 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
           && request.resource.data.team is string
-          && request.resource.data.team.matches('^[1-9][0-9]{0,8}$')
+          && request.resource.data.team.matches('^[1-6]$')
           && request.resource.data.role == null && request.resource.data.tokens == []
           && request.resource.data.joinedAt == request.time;
         allow update: if self() && (
           (resource.data.role == null && validRole(request.resource.data.role)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-            && claimsRole(request.resource.data.role))
+            && claimsSeat(request.resource.data.role))
+          || (resource.data.role == null && validRole(request.resource.data.role)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'extraSeat'])
+            && request.resource.data.extraSeat == true && extraTeam(resource.data.team)
+            && regularSeatsFilled(resource.data.team) && claimsSeat('extra'))
           || (validRole(resource.data.role) && resource.data.tokens == []
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens'])
             && validTokens(request.resource.data.tokens))
         );
         allow delete: if ownsSession() && (
-          resource.data.role == null || !existsAfter(slotPath(resource.data.team, resource.data.role))
+          resource.data.role == null || !existsAfter(slotPath(resource.data.team,
+            resource.data.get('extraSeat', false) ? 'extra' : resource.data.role))
         );
       }
 
@@ -82,11 +94,15 @@ service cloud.firestore {
         }
         function matchesClaim() {
           let member = memberPath(request.auth.uid);
-          return get(member).data.role == null && getAfter(member).data.role == role
-            && getAfter(member).data.team == team;
+          let assigned = getAfter(member).data;
+          return get(member).data.role == null && assigned.team == team && (
+            (validRole(role) && assigned.role == role && !assigned.get('extraSeat', false))
+            || (role == 'extra' && extraTeam(team) && assigned.get('extraSeat', false)
+              && validRole(assigned.role) && regularSeatsFilled(team))
+          );
         }
         allow get, list: if ownsSession() || sameTeam();
-        allow create: if sameTeam() && validRole(role) && matchesClaim()
+        allow create: if sameTeam() && matchesClaim()
           && request.resource.data.keys().hasOnly(['uid'])
           && request.resource.data.uid == request.auth.uid;
         allow delete: if ownsSession() && !existsAfter(memberPath(resource.data.uid));

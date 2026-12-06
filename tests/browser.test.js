@@ -41,6 +41,7 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
       page.on('dialog', dialog => dialog.accept());
+      page.on('pageerror', error => console.error(error));
       return page;
     }
     const teacher = await newPage();
@@ -56,11 +57,11 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     assert.match(await teacher.locator('#qr').getAttribute('src'), /^data:image\/gif/);
 
     async function join(page, team, name) {
-      await page.getByLabel('팀 번호').fill(team);
+      await page.getByLabel('팀 번호').selectOption(team);
       await page.getByLabel('이름 또는 별칭').fill(name);
       await page.getByRole('button', { name: '입장하기' }).click();
-      await page.getByRole('heading', { name: '역할 선택' }).waitFor();
-      await page.locator('[data-role=education]:enabled').waitFor();
+      await page.getByRole('heading', { name: '역할 추첨' }).waitFor();
+      await page.locator('#draw-role:enabled').waitFor();
     }
     async function participant(team, name, options) {
       const page = await newPage(options);
@@ -72,21 +73,31 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     const a = await participant('1', '구름', { viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
     const b = await participant('1', '별');
     const c = await participant('1', '나무');
-    const d = await participant('2', '바다');
+    const overflow = await participant('1', '대기');
+    const four = await Promise.all(['가', '나', '다', '라'].map(name => participant('5', name)));
+    const extraOverflow = await participant('5', '추가 대기');
     await teacher.getByText('구름', { exact: true }).waitFor();
-    await Promise.all([a, b].map(page => page.locator('[data-role=education]').evaluate(node => node.click())));
-    await Promise.race([a, b].map(page => page.getByRole('heading', { name: '기술 토큰 선택' }).waitFor()));
-    const aWon = await a.getByRole('heading', { name: '기술 토큰 선택' }).isVisible();
-    const [winner, loser, winnerName] = aWon ? [a, b, '구름'] : [b, a, '별'];
-    await loser.getByRole('button', { name: '다른 학생이 선택함' }).waitFor();
-    assert.equal(await loser.locator('[data-role=education]').isDisabled(), true);
-    assert.equal(await c.locator('[data-role=education]').isDisabled(), true);
-    await loser.locator('[data-role=science]').click();
-    await c.locator('[data-role=environment]').click();
-    await d.locator('[data-role=education]').click();
-    await loser.getByRole('heading', { name: '기술 토큰 선택' }).waitFor();
-    await c.getByRole('heading', { name: '기술 토큰 선택' }).waitFor();
-    await d.getByRole('heading', { name: '기술 토큰 선택' }).waitFor();
+
+    async function draw(page) {
+      await page.locator('#draw-role').click();
+      await page.getByRole('heading', { name: '기술 토큰 선택' }).waitFor().catch(async error => {
+        throw new Error('Draw result: ' + await page.locator('#notice').textContent(), { cause: error });
+      });
+      return (await page.locator('#activity > p').first().textContent()).split(' · ').at(-1);
+    }
+    const regular = await Promise.all([a, b, c].map(draw));
+    assert.equal(new Set(regular).size, 3);
+    await overflow.getByText('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.').waitFor();
+    assert.equal(await overflow.locator('#draw-role').isDisabled(), true);
+    const larger = await Promise.all(four.map(draw));
+    assert.equal(new Set(larger).size, 3);
+    await extraOverflow.getByText('팀의 역할 배정이 모두 끝났습니다. 교사에게 문의하세요.').waitFor();
+    assert.equal(await extraOverflow.locator('#draw-role').isDisabled(), true);
+    for (const name of ['가', '나', '다', '라']) {
+      await teacher.getByRole('button', { name: name + ' 참여 정보 초기화' }).waitFor();
+    }
+    const winner = a;
+    const winnerName = '구름';
 
     assert.equal(await winner.locator('[data-token]').count(), 5);
     assert.equal(await winner.locator('#confirm').isDisabled(), true);
@@ -99,7 +110,8 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     await winner.locator('#confirm').click();
     await winner.getByRole('heading', { name: '최종 기술 확인' }).waitFor();
     assert.equal(await winner.locator('article.result').count(), 2);
-    await teacher.getByText('공공 스마트 학습기기', { exact: true }).waitFor();
+    const selectedName = await winner.locator('article.result h3').first().textContent();
+    await teacher.getByText(selectedName, { exact: true }).waitFor();
     await winner.reload();
     await winner.getByRole('heading', { name: '최종 기술 확인' }).waitFor();
     assert.equal(await winner.locator('article.result').count(), 2);
@@ -108,13 +120,12 @@ test('teacher and isolated student browsers complete the classroom workflow', { 
     await teacher.getByRole('button', { name: winnerName + ' 참여 정보 초기화' }).click();
     await winner.getByText('참여 기록이 초기화되었거나 존재하지 않습니다. 다시 입장해 주세요.').waitFor();
     await join(winner, '1', winnerName);
-    await winner.locator('[data-role=education]').click();
-    await winner.getByRole('heading', { name: '기술 토큰 선택' }).waitFor();
+    assert.equal(await draw(winner), regular[0]);
     await winner.getByRole('button', { name: '다른 학생으로 참여' }).click();
     await join(winner, '3', '새 학생');
     await teacher.getByText('새 학생', { exact: true }).waitFor();
     await teacher.getByText(winnerName, { exact: true }).waitFor();
-    assert.equal(contexts.length, 5);
+    assert.equal(contexts.length, 10);
   } finally {
     await browser?.close();
     await environment.cleanup();
