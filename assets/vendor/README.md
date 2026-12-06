@@ -1,0 +1,3 @@
+- `firebase-{app,auth,firestore}.js`는 npm `firebase@12.5.0`의 브라우저 배포 파일입니다. 변경 없이 포함했으며, HTML의 import map이 SDK 내부 앱 모듈 URL을 로컬 파일로 연결합니다. Firebase 업데이트 시 SDK 파일 세 개와 import map을 함께 갱신하세요.
+- `qrcode.mjs`는 npm `qrcode-generator@2.0.4`의 배포 파일입니다.
+- 각 라이선스는 이 폴더에 포함되어 있습니다.

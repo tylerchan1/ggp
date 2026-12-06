@@ -1,0 +1,13 @@
+{
+  "name": "policy2030-ggp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.0",
+    "firebase": "12.5.0",
+    "playwright-core": "1.65.1"
+  }
+}

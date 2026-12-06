@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Merge only the marked block into the currently published production rules.
+    // The teachers rule below supports the isolated emulator.
+    match /teachers/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // BEGIN POLICY2030
+    match /policy2030Sessions/{code} {
+      function isAnonymous() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+      }
+      function isTeacher() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
+          && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+      }
+      function sessionPath() {
+        return /databases/$(database)/documents/policy2030Sessions/$(code);
+      }
+      function ownsSession() {
+        return isTeacher() && get(sessionPath()).data.ownerId == request.auth.uid;
+      }
+      function memberPath(uid) {
+        return /databases/$(database)/documents/policy2030Sessions/$(code)/students/$(uid);
+      }
+      function slotPath(team, role) {
+        return /databases/$(database)/documents/policy2030Sessions/$(code)/teams/$(team)/roles/$(role);
+      }
+      function validRole(role) {
+        return role in ['education', 'science', 'environment'];
+      }
+      function validTokens(tokens) {
+        return tokens is list && tokens.size() == 2
+          && tokens[0] is int && tokens[0] >= 0 && tokens[0] < 5
+          && tokens[1] is int && tokens[1] >= 0 && tokens[1] < 5
+          && tokens[0] != tokens[1];
+      }
+      allow get: if isAnonymous() || (isTeacher() && resource.data.ownerId == request.auth.uid);
+      allow list: if isTeacher() && resource.data.ownerId == request.auth.uid;
+      allow create: if isTeacher() && code.matches('^[A-F0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['ownerId', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      match /students/{uid} {
+        function self() {
+          return isAnonymous() && request.auth.uid == uid;
+        }
+        function claimsRole(role) {
+          let slot = slotPath(resource.data.team, role);
+          return !exists(slot) && getAfter(slot).data.uid == uid;
+        }
+        allow get: if self() || ownsSession();
+        allow list: if ownsSession();
+        allow create: if self() && exists(sessionPath())
+          && request.resource.data.keys().hasOnly(['name', 'team', 'role', 'tokens', 'joinedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.team is string
+          && request.resource.data.team.matches('^[1-9][0-9]{0,8}$')
+          && request.resource.data.role == null && request.resource.data.tokens == []
+          && request.resource.data.joinedAt == request.time;
+        allow update: if self() && (
+          (resource.data.role == null && validRole(request.resource.data.role)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+            && claimsRole(request.resource.data.role))
+          || (validRole(resource.data.role) && resource.data.tokens == []
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens'])
+            && validTokens(request.resource.data.tokens))
+        );
+        allow delete: if ownsSession() && (
+          resource.data.role == null || !existsAfter(slotPath(resource.data.team, resource.data.role))
+        );
+      }
+
+      match /teams/{team}/roles/{role} {
+        function sameTeam() {
+          return isAnonymous() && get(memberPath(request.auth.uid)).data.team == team;
+        }
+        function matchesClaim() {
+          let member = memberPath(request.auth.uid);
+          return get(member).data.role == null && getAfter(member).data.role == role
+            && getAfter(member).data.team == team;
+        }
+        allow get, list: if ownsSession() || sameTeam();
+        allow create: if sameTeam() && validRole(role) && matchesClaim()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if ownsSession() && !existsAfter(memberPath(resource.data.uid));
+      }
+    }
+    // END POLICY2030
+  }
+}

@@ -1,0 +1,71 @@
+:root {
+  font-family: system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  background: #f3f6fa;
+  color: #16243a;
+  line-height: 1.6;
+  --navy: #15294b;
+  --border: #cfd9e6;
+  --muted: #455670;
+  --accent: #24487e;
+  --tint: #eef4fc;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, ol { margin: 0; }
+a { color: inherit; }
+.container { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+.masthead { background: var(--navy); color: white; }
+.bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; }
+.masthead .bar { min-height: 4.25rem; padding-block: .6rem; }
+.brand { text-decoration: none; font-weight: 750; }
+main { padding-block: 1.4rem 3rem; }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin-bottom: 1.4rem; }
+.steps li { border-bottom: 3px solid var(--border); color: var(--muted); text-align: center; padding: .55rem .1rem; font-size: clamp(.74rem, 2.5vw, .95rem); }
+.steps [aria-current] { border-color: var(--navy); color: var(--navy); font-weight: 800; }
+.entry-grid, .cards, .share { display: grid; gap: 1rem; }
+.stack { display: grid; gap: .9rem; align-content: start; }
+.panel, .mission, .role-card, .token { border: 1px solid var(--border); border-radius: .85rem; padding: clamp(1rem, 3vw, 1.6rem); background: white; min-width: 0; }
+.mission { background: var(--navy); border-color: var(--navy); color: #f4f8ff; display: grid; gap: 1rem; align-content: center; }
+.eyebrow, .footnote { font-size: .9rem; color: #dae7fa; }
+.directive { border-left: 3px solid #96b9ef; padding-left: .85rem; font-weight: 700; }
+h1, h2, h3 { line-height: 1.26; overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.65rem, 5vw, 3rem); letter-spacing: -.035em; }
+h2 { font-size: clamp(1.25rem, 3vw, 1.7rem); }
+label { display: grid; gap: .35rem; font-weight: 650; }
+input, select, button { font: inherit; }
+input, select { width: 100%; min-height: 2.85rem; padding: .55rem .7rem; border: 1px solid #aab9cc; border-radius: .4rem; color: inherit; background: #fff; }
+button { min-height: 2.85rem; border: 1px solid transparent; border-radius: .45rem; padding: .55rem 1rem; background: var(--navy); color: white; font-weight: 700; cursor: pointer; }
+button.secondary { color: var(--navy); background: white; border-color: #9cafc9; }
+button:disabled { cursor: not-allowed; opacity: .64; }
+:focus-visible { outline: 3px solid #3873cb; outline-offset: 3px; }
+.notice { background: #fff4df; color: #674511; border: 1px solid #eac88a; border-radius: .5rem; padding: .75rem 1rem; margin-bottom: .75rem; }
+#retry { margin-bottom: .75rem; justify-self: start; }
+.science { --accent: #653486; --tint: #f6effa; }
+.environment { --accent: #216343; --tint: #edf7f0; }
+.role-card { border-top: 4px solid var(--accent); display: flex; flex-direction: column; gap: .75rem; }
+.role-card img { width: min(100%, 11rem); height: 8rem; object-fit: contain; align-self: center; }
+.role-card ul { margin: 0; padding-left: 1.25rem; }
+.role-card button { margin-top: auto; background: var(--accent); }
+.role-card[data-occupied="true"] { background: #e9edf3; }
+.role-card h3, .token h3, .role-value { color: var(--accent); }
+.role-value { font-weight: 700; }
+.token { color: inherit; background: white; text-align: left; display: grid; gap: .45rem; align-content: start; }
+button.token { border: 2px solid var(--border); font-weight: 400; }
+button.token[aria-pressed="true"], .result { background: var(--tint); border-color: var(--accent); }
+.token strong { color: var(--accent); font-size: 1.1rem; }
+.switch { margin-top: 1.3rem; }
+.login { max-width: 29rem; }
+.share { border-top: 1px solid var(--border); padding-top: 1rem; }
+.share img { max-width: 100%; align-self: center; }
+.team-grid { display: grid; gap: .6rem; }
+.team-grid .panel { padding: .85rem; }
+.team-grid button { margin-top: .5rem; }
+#teams { display: grid; gap: 1rem; }
+@media (min-width: 40rem) {
+  .entry-grid { grid-template-columns: 1.4fr 1fr; }
+  .token-grid, .result-grid { grid-template-columns: repeat(2, 1fr); }
+  .share { grid-template-columns: 1fr auto; }
+}
+@media (min-width: 55rem) {
+  .role-grid, .team-grid { grid-template-columns: repeat(3, 1fr); }
+}

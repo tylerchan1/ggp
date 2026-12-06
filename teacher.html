@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15294b">
+  <title>교사 관리 | 2030 미래교육 대응 대책위원회</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {"imports":{"https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js":"./assets/vendor/firebase-app.js"}}
+  </script>
+</head>
+<body>
+  <header class="masthead"><div class="container bar">
+    <a class="brand" href="./">2030 미래교육 대응 대책위원회</a>
+    <a href="./">학생 입장</a>
+  </div></header>
+  <main class="container dashboard stack">
+    <div class="bar"><h1>교사 관리</h1><button id="logout" class="secondary" hidden>로그아웃</button></div>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <button id="retry" class="secondary" hidden>연결 다시 시도</button>
+    <form id="login" class="panel stack login">
+      <h2>교사 로그인</h2>
+      <label>이메일<input name="email" type="email" autocomplete="username" required></label>
+      <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" disabled>로그인</button>
+    </form>
+    <section id="dashboard" class="stack" hidden>
+      <div class="panel stack">
+        <div class="bar"><h2>수업 세션</h2><button id="create">새 수업 만들기</button></div>
+        <label>수업 선택<select id="sessions"><option value="">수업을 선택하세요</option></select></label>
+        <div id="share" class="share" hidden>
+          <div class="stack">
+            <p>수업 참여 코드 <strong id="code"></strong></p>
+            <label>학생 접속 URL<input id="join-url" readonly></label>
+            <button id="copy" class="secondary">URL 복사</button>
+          </div>
+          <img id="qr" alt="학생 접속 QR코드" width="164" height="164">
+        </div>
+      </div>
+      <section id="roster" class="stack" hidden>
+        <h2>실시간 참여 현황</h2>
+        <div id="teams"></div>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="./teacher.js"></script>
+</body>
+</html>

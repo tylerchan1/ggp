@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15294b">
+  <title>2030 미래교육 대응 대책위원회</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {"imports":{"https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js":"./assets/vendor/firebase-app.js"}}
+  </script>
+</head>
+<body>
+  <header class="masthead"><div class="container bar">
+    <a class="brand" href="./">2030 미래교육 대응 대책위원회</a>
+    <a href="./teacher.html">교사 관리</a>
+  </div></header>
+  <main class="container">
+    <nav aria-label="진행 단계"><ol class="steps">
+      <li aria-current="step">입장</li><li>역할 선택</li><li>기술 토큰 선택</li><li>최종 확인</li>
+    </ol></nav>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <button id="retry" type="button" class="secondary" hidden>연결 다시 시도</button>
+    <section id="entry" class="entry-grid">
+      <div class="mission">
+        <p class="eyebrow">교육의 이해 · 수행평가</p>
+        <h1>2030 미래교육<br>대응 대책위원회</h1>
+        <p>2030년 대한민국. 기후위기로 폭염이 지속되면서 학생들의 등교가 어려워졌다. 학교는 AI 기반 원격교육을 확대했지만, 디지털 교육격차와 전력 소비 증가라는 새로운 문제가 발생했다.</p>
+        <p class="directive">학생들의 학습권을 보장하면서도 지속가능한 교육환경을 마련하십시오.</p>
+        <p class="footnote">수행평가 전 과정에서 생성형 AI를 사용할 수 없습니다.</p>
+      </div>
+      <form id="join" class="panel stack">
+        <h2>수업 입장</h2>
+        <label>팀 번호<input name="team" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,8}" maxlength="9" required placeholder="예: 1"></label>
+        <label>이름 또는 별칭<input name="studentName" maxlength="40" required autocomplete="nickname"></label>
+        <label>수업 참여 코드<input name="code" maxlength="10" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button type="submit" disabled>입장하기</button>
+      </form>
+    </section>
+    <section id="activity" hidden></section>
+    <button id="switch-student" type="button" class="secondary switch" hidden>다른 학생으로 참여</button>
+    <noscript>수업에 참여하려면 JavaScript를 활성화하세요.</noscript>
+  </main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
